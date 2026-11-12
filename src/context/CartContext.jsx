@@ -63,7 +63,10 @@ export function CartProvider({ children }) {
     }
   }, []);
 
-  const clearCart = useCallback(() => setItems([]), []);
+  const clearCart = useCallback(() => {
+    setItems([]);
+    setCoupon(null);
+  }, []);
 
   const createOrder = async (customerData) => {
     try {

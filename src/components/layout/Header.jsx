@@ -5,6 +5,7 @@ import { db } from "../../config/firebase";
 import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
+import { getProductPricing } from "../../utils/pricingUtils";
 import VisitCounter from "./VisitCounter";
 
 // 🌟 MAGIA: Añadimos onFilter aquí arriba sin borrar onProductClick
@@ -47,7 +48,8 @@ export default function Header({ onProductClick, onFilter }) {
           .filter(
             (p) =>
               p.name?.toLowerCase().includes(q) ||
-              p.description?.toLowerCase().includes(q)
+              p.description?.toLowerCase().includes(q) ||
+              p.variants?.some((v) => (v.label || "").toLowerCase().includes(q))
           )
           .slice(0, 6);
         setSearchResults(results);
@@ -103,23 +105,27 @@ export default function Header({ onProductClick, onFilter }) {
             <div className="p-8 text-center text-sm font-bold text-gray-400 tracking-widest uppercase animate-pulse">Buscando joyas...</div>
           ) : (
             <div className="p-2">
-              {searchResults.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => { onProductClick(p); setSearchOpen(false); setSearchQuery(""); }}
-                  className="w-full flex items-center gap-4 p-3 hover:bg-pink-50/50 rounded-2xl transition-colors text-left group"
-                >
-                  {p.images?.[0] ? (
-                    <img src={p.images[0]} alt={p.name} className="w-14 h-16 object-cover rounded-xl shadow-sm group-hover:scale-105 transition-transform" />
-                  ) : (
-                    <div className="w-14 h-16 bg-gray-100 rounded-xl" />
-                  )}
-                  <div className="flex-1">
-                    <p className="text-sm font-black text-gray-800 uppercase line-clamp-1">{p.name}</p>
-                    <p className="text-xs font-bold text-pink-500">${p.price}</p>
-                  </div>
-                </button>
-              ))}
+              {searchResults.map((p) => {
+                const thumb = p.images?.[0] || p.image || p.imageUrl;
+                const { finalPrice } = getProductPricing(p);
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => { onProductClick(p); setSearchOpen(false); setSearchQuery(""); }}
+                    className="w-full flex items-center gap-4 p-3 hover:bg-pink-50/50 rounded-2xl transition-colors text-left group"
+                  >
+                    {thumb ? (
+                      <img src={thumb} alt={p.name} className="w-14 h-16 object-cover rounded-xl shadow-sm group-hover:scale-105 transition-transform" />
+                    ) : (
+                      <div className="w-14 h-16 bg-gray-100 rounded-xl" />
+                    )}
+                    <div className="flex-1">
+                      <p className="text-sm font-black text-gray-800 uppercase line-clamp-1">{p.name}</p>
+                      <p className="text-xs font-bold text-pink-500">${finalPrice.toFixed(2)}</p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

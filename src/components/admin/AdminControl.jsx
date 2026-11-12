@@ -56,11 +56,12 @@ export default function AdminControl() {
     if (!newSessionName.trim()) return;
     setCreatingSession(true);
     try {
+      const nextOrder = sessions.reduce((max, s) => Math.max(max, Number(s.order) || 0), -1) + 1;
       const docRef = await addDoc(collection(db, "sessions"), {
         name: newSessionName.trim(),
         slug: newSessionName.trim().toLowerCase().replace(/\s+/g, "-"),
         hidden: false,
-        order: sessions.length,
+        order: nextOrder,
         createdAt: serverTimestamp(),
       });
       setForm((prev) => ({ ...prev, sessionId: docRef.id }));
@@ -330,16 +331,24 @@ export default function AdminControl() {
             </div>
             <div>
               <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">
-                Stock
+                {editingId && products.find((p) => p.id === editingId)?.variants?.length > 0
+                  ? "Stock Total (Por variantes)"
+                  : "Stock"}
               </label>
               <div className="relative">
                 <span className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-500 font-bold text-sm">📦</span>
                 <input
                   type="number"
                   value={form.stock}
+                  disabled={Boolean(editingId && products.find((p) => p.id === editingId)?.variants?.length > 0)}
                   onChange={(e) => setForm({ ...form, stock: e.target.value })}
                   placeholder="0"
-                  className="w-full bg-blue-50 border border-blue-100 rounded-2xl pl-10 pr-4 py-3 text-sm font-black text-blue-700 outline-none focus:border-blue-300 focus:ring-4 focus:ring-blue-50 transition-all placeholder:text-blue-300"
+                  title={
+                    editingId && products.find((p) => p.id === editingId)?.variants?.length > 0
+                      ? "Este producto tiene variantes. Edita el stock tocando cada variante en la lista inferior."
+                      : "Stock general"
+                  }
+                  className="w-full bg-blue-50 border border-blue-100 rounded-2xl pl-10 pr-4 py-3 text-sm font-black text-blue-700 outline-none focus:border-blue-300 focus:ring-4 focus:ring-blue-50 transition-all placeholder:text-blue-300 disabled:opacity-60 disabled:cursor-not-allowed"
                 />
               </div>
             </div>

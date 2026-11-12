@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import {
   collection, onSnapshot, query, orderBy, updateDoc, doc, runTransaction, deleteDoc, serverTimestamp
 } from "firebase/firestore";
 import { db } from "../../config/firebase";
+import { useApp } from "../../context/AppContext";
 
 const DAYS_ES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 function toDateStr(d) {
@@ -14,19 +15,17 @@ function formatTime(d) {
 import toast from "react-hot-toast";
 import { getWhatsAppUrl } from "../../utils/phoneUtils";
 import {
-  notifyNewOrder,
   unlockAudio,
   playOrderNotificationSound,
   triggerOrderVibration,
   requestNotificationPermission,
-  shouldNotifyOrder,
-  markOrdersAsKnown,
   requestOneSignalPushPermission,
   sendOneSignalTestNotification,
   isOneSignalSubscribed
 } from "../../utils/orderNotifications";
 
 export default function AdminInbox() {
+  const { settings } = useApp();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [notifPermission, setNotifPermission] = useState(() => {
@@ -35,34 +34,13 @@ export default function AdminInbox() {
   const [isPushSubscribed, setIsPushSubscribed] = useState(false);
   const [testingPush, setTestingPush] = useState(false);
 
-  const isInitialOrdersLoad = useRef(true);
-
-  // Escuchar órdenes en tiempo real de Firebase
+  // Escuchar órdenes en tiempo real de Firebase (las alertas globales se disparan en AdminPage)
   useEffect(() => {
     const q = query(collection(db, "orders"), orderBy("createdAt", "desc"));
     const unsubO = onSnapshot(q, (snap) => {
       const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       setOrders(docs);
       setLoading(false);
-
-      // Si es la carga inicial al abrir la pantalla, marcar todos como conocidos
-      if (isInitialOrdersLoad.current) {
-        markOrdersAsKnown(snap.docs.map((d) => d.id));
-        isInitialOrdersLoad.current = false;
-        return;
-      }
-
-      // Si entra una orden nueva en vivo, solo notificar si nunca antes fue notificada
-      snap.docChanges().forEach((change) => {
-        if (change.type === "added" && shouldNotifyOrder(change.doc.id)) {
-          const newOrder = { id: change.doc.id, ...change.doc.data() };
-          notifyNewOrder(newOrder);
-          toast.success(`🛍️ ¡Nuevo pedido de ${newOrder.customerName || "Cliente"} ($${newOrder.totalAmount || ""})!`, {
-            duration: 8000,
-            icon: "🔔"
-          });
-        }
-      });
     });
 
     return () => unsubO();
@@ -132,7 +110,7 @@ export default function AdminInbox() {
 
   // Modificar cantidad de un producto en un pedido
   const editItemQty = async (orderId, itemIndex, currentQty) => {
-    const newQty = prompt("Nueva cantidad para este producto:", currentQty);
+    const newQty = prompt("Nueva cantidad para este producto (0 para quitarlo):", currentQty);
     if (newQty === null) return;
     const parsedQty = parseInt(newQty);
     if (isNaN(parsedQty) || parsedQty < 0) return;
@@ -145,6 +123,18 @@ export default function AdminInbox() {
       updatedItems.splice(itemIndex, 1); 
     } else { 
       updatedItems[itemIndex] = { ...updatedItems[itemIndex], qty: parsedQty };
+    }
+
+    if (updatedItems.length === 0) {
+      if (confirm("El pedido quedará sin productos. ¿Deseas eliminar el pedido completo?")) {
+        try {
+          await deleteDoc(doc(db, "orders", orderId));
+          toast.success("Pedido vacío eliminado");
+        } catch {
+          toast.error("Error al eliminar pedido");
+        }
+      }
+      return;
     }
     
     const newTotal = updatedItems.reduce((acc, item) => acc + (item.price * item.qty), 0);
@@ -177,6 +167,8 @@ export default function AdminInbox() {
           leerProductos.push({ doc: pDoc, ref: pRef, items: groupedItems[productId] });
         }
 
+        const stockAfterSaleMap = {};
+
         for (const producto of leerProductos) {
           if (producto.doc.exists()) {
             const currentData = producto.doc.data();
@@ -193,12 +185,15 @@ export default function AdminInbox() {
 
                 currentVariants = currentVariants.map(v => {
                   if (String(v.label || "").trim() === labelABuscar) {
-                    return { ...v, stock: Math.max(0, (v.stock || 0) - item.qty) };
+                    const nextStock = Math.max(0, (v.stock || 0) - item.qty);
+                    stockAfterSaleMap[`${item.id}__${labelABuscar}`] = nextStock;
+                    return { ...v, stock: nextStock };
                   }
                   return v;
                 });
               } else {
                 totalStock = Math.max(0, totalStock - item.qty);
+                stockAfterSaleMap[item.id] = totalStock;
               }
               salesCount += item.qty;
             }
@@ -222,13 +217,19 @@ export default function AdminInbox() {
         const calculatedTotal = order.items.reduce((sum, i) => sum + (Number(i.price) || 0) * (Number(i.qty) || 1), 0);
         const invoiceRef = doc(collection(db, "invoices"));
         transaction.set(invoiceRef, {
-          items: order.items.map((i) => ({
-            productId: i.id,
-            name: i.variant ? `${i.name} — ${typeof i.variant === "object" ? i.variant.label : i.variant}` : i.name,
-            variantLabel: typeof i.variant === "object" ? i.variant.label : (i.variant || null),
-            price: Number(i.price) || 0,
-            qty: Number(i.qty) || 1,
-          })),
+          items: order.items.map((i) => {
+            const vLabel = typeof i.variant === "object" ? i.variant?.label : (i.variant || null);
+            const cleanV = vLabel ? String(vLabel).trim() : null;
+            const remainingStock = cleanV ? (stockAfterSaleMap[`${i.id}__${cleanV}`] ?? null) : (stockAfterSaleMap[i.id] ?? null);
+            return {
+              productId: i.id,
+              name: cleanV ? `${i.name} — ${cleanV}` : i.name,
+              variantLabel: cleanV,
+              price: Number(i.price) || 0,
+              qty: Number(i.qty) || 1,
+              stockAfterSale: remainingStock,
+            };
+          }),
           total: Number(order.totalAmount ?? calculatedTotal),
           customerName: (order.customerName || "Cliente WhatsApp").trim(),
           paymentMethod: "WhatsApp / Pedido Web",
@@ -388,7 +389,7 @@ export default function AdminInbox() {
                             <a
                               href={getWhatsAppUrl(
                                 order.customerPhone,
-                                `¡Hola ${order.customerName || ""}! Te contactamos de Luckathys Shop sobre tu pedido #${order.id.slice(-5).toUpperCase()} por un total de $${order.totalAmount || ""}. ¡Muchas gracias por tu compra! ✨`
+                                `¡Hola ${order.customerName || ""}! Te contactamos de ${settings?.appName || "Lkth91Ofertas Shop"} sobre tu pedido #${order.id.slice(-5).toUpperCase()} por un total de $${order.totalAmount || ""}. ¡Muchas gracias por tu compra! ✨`
                               )}
                               target="_blank"
                               rel="noopener noreferrer"

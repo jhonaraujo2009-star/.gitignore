@@ -25,7 +25,7 @@ function escapeHtml(val) {
 }
 
 export default function AdminInvoice() {
-  const { bsPrice } = useApp();
+  const { bsPrice, settings } = useApp();
   const [products, setProducts] = useState([]);
   const [invoiceItems, setInvoiceItems] = useState([]);
   const [search, setSearch] = useState("");
@@ -279,7 +279,7 @@ export default function AdminInvoice() {
       `<tr><td style="padding:4px 0;font-size:12px">${escapeHtml(i.name)}</td><td style="text-align:center;font-size:12px">${Number(i.qty) || 0}</td><td style="text-align:right;font-size:12px">$${Number(i.price || 0).toFixed(2)}</td><td style="text-align:right;font-size:12px;font-weight:700">$${(Number(i.price || 0)*Number(i.qty || 0)).toFixed(2)}</td></tr>`
     ).join("") || "";
     w.document.write(`<!DOCTYPE html><html><head><title>Factura</title><style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;padding:20px;max-width:380px;margin:0 auto}h1{font-size:18px;text-align:center;margin-bottom:2px}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:10px;text-transform:uppercase;color:#888;padding:6px 0;border-bottom:1px solid #ddd}td{border-bottom:1px solid #f0f0f0}.total-row td{border-top:2px solid #333;border-bottom:none;padding-top:8px;font-weight:900;font-size:14px}@media print{body{padding:10px}}</style></head><body>
-    <h1>✨ LUCKATHYS SHOP</h1>
+    <h1>✨ ${escapeHtml((settings?.appName || "LKTH91OFERTAS SHOP").toUpperCase())}</h1>
     <p style="text-align:center;font-size:10px;color:#888;margin-bottom:16px">FACTURA DE VENTA</p>
     <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px"><span><b>Cliente:</b> ${escapeHtml(sale.customerName)}</span><span><b>Pago:</b> ${escapeHtml(sale.paymentMethod)}</span></div>
     <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:12px;color:#666"><span>${escapeHtml(sale.dayOfWeek)} · ${escapeHtml(sale.date)}</span><span>${escapeHtml(sale.time)}</span></div>

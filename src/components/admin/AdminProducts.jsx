@@ -12,7 +12,8 @@ import { compressAndUpload } from "../../utils/cloudinaryUpload";
 // ==========================================
 function VariantManager({ variants, onChange }) {
   const addVariant = () => {
-    onChange([...variants, { id: Date.now().toString(), label: "", stock: 0 }]);
+    const uid = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    onChange([...variants, { id: uid, label: "", stock: 0 }]);
   };
   const removeVariant = (id) => onChange(variants.filter((v) => v.id !== id));
   const updateVariant = (id, field, value) =>
@@ -106,21 +107,38 @@ function ProductForm({ sessions, product, onClose }) {
       toast.error("Completa nombre, precio y sesión");
       return;
     }
+    const parsedPrice = parseFloat(form.price);
+    if (isNaN(parsedPrice) || parsedPrice < 0) {
+      toast.error("El precio debe ser un número válido");
+      return;
+    }
     setSaving(true);
     try {
-      let finalOfferEndsAt = form.offerEndsAt;
-      if (form.offerHours && form.offerDiscount) {
+      const cleanDiscount = form.offerDiscount ? parseFloat(form.offerDiscount) : null;
+      let finalOfferEndsAt = cleanDiscount ? form.offerEndsAt : null;
+      if (form.offerHours && cleanDiscount) {
         finalOfferEndsAt = Date.now() + (parseFloat(form.offerHours) * 60 * 60 * 1000);
       }
 
+      const cleanVariants = (form.variants || [])
+        .filter((v) => v.label && String(v.label).trim() !== "")
+        .map((v) => ({
+          ...v,
+          label: String(v.label).trim(),
+          stock: Math.max(0, parseInt(v.stock) || 0),
+        }));
+
+      const { offerHours: _unusedOfferHours, ...restForm } = form;
       const data = {
-        ...form,
-        price: parseFloat(form.price),
+        ...restForm,
+        name: form.name.trim(),
+        price: parsedPrice,
         oldPrice: form.oldPrice ? parseFloat(form.oldPrice) : null,
-        totalStock: form.variants.length
-          ? form.variants.reduce((s, v) => s + (v.stock || 0), 0)
-          : parseInt(form.totalStock) || 0,
-        offerDiscount: form.offerDiscount ? parseFloat(form.offerDiscount) : null,
+        variants: cleanVariants,
+        totalStock: cleanVariants.length
+          ? cleanVariants.reduce((s, v) => s + (v.stock || 0), 0)
+          : Math.max(0, parseInt(form.totalStock) || 0),
+        offerDiscount: cleanDiscount,
         offerEndsAt: finalOfferEndsAt,
         updatedAt: serverTimestamp(),
       };
@@ -307,10 +325,14 @@ export default function AdminProducts() {
     setShowForm(true);
   };
 
-  // 🔍 LÓGICA DE BÚSQUEDA INTELIGENTE
-  const filteredProducts = products.filter(p => 
-    p.name?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // 🔍 LÓGICA DE BÚSQUEDA INTELIGENTE (por nombre o variante)
+  const filteredProducts = products.filter(p => {
+    const q = searchTerm.toLowerCase().trim();
+    if (!q) return true;
+    if (p.name?.toLowerCase().includes(q)) return true;
+    if (p.variants?.some(v => (v.label || "").toLowerCase().includes(q))) return true;
+    return false;
+  });
 
   const groupedProducts = sessions.map(session => ({
     ...session,

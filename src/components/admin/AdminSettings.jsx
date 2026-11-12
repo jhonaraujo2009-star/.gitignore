@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useApp } from "../../context/AppContext";
+import { useApp, normalizeQuickButtons } from "../../context/AppContext";
 import toast from "react-hot-toast";
 import { compressAndUpload } from "../../utils/cloudinaryUpload";
 
@@ -14,19 +14,14 @@ export default function AdminSettings() {
     announcementText: settings.announcementText || "🚚 Envíos gratis por MRW a partir de $50",
     whatsappNumber: settings.whatsappNumber || "",
     primaryColor: settings.primaryColor || "#ec4899",
-    quickButtons: settings.quickButtons || [
-      { id: 'cat', label: 'Catálogo', icon: '🛍️', filter: 'all' },
-      { id: 'ofertas', label: 'Ofertas', icon: '🔥', filter: 'ofertas' },
-      { id: 'top', label: 'Top Ventas', icon: '🏆', filter: 'top' },
-      { id: 'new', label: 'Lo Último', icon: '✨', filter: 'new' }
-    ],
-    socialLinks: settings.socialLinks || { instagram: "", tiktok: "", whatsapp: "" },
-    customIcons: settings.customIcons || { whatsapp: "", instagram: "", tiktok: "" },
+    quickButtons: normalizeQuickButtons(settings.quickButtons),
+    socialLinks: { instagram: "", tiktok: "", whatsapp: "", ...(settings.socialLinks || {}) },
+    customIcons: { whatsapp: "", instagram: "", tiktok: "", ...(settings.customIcons || {}) },
     // 🌟 NUEVO MÓDULO VIP DE WHATSAPP 🌟
     whatsappWidget: settings.whatsappWidget || {
       active: true,
       number: "",
-      message: "¡Hola Luckathys! 💖 Estoy viendo la tienda y me gustaría recibir asesoría personalizada."
+      message: "¡Hola! 💖 Estoy viendo la tienda y me gustaría recibir asesoría personalizada."
     }
   });
 
@@ -38,18 +33,13 @@ export default function AdminSettings() {
         announcementText: settings.announcementText || `🚚 Envíos gratis por MRW a partir de $${settings.freeShippingGoal ?? 50}`,
         whatsappNumber: settings.whatsappNumber || "",
         primaryColor: settings.primaryColor || "#ec4899",
-        quickButtons: settings.quickButtons || [
-          { id: 'cat', label: 'Catálogo', icon: '🛍️', filter: 'all' },
-          { id: 'ofertas', label: 'Ofertas', icon: '🔥', filter: 'ofertas' },
-          { id: 'top', label: 'Top Ventas', icon: '🏆', filter: 'top' },
-          { id: 'new', label: 'Lo Último', icon: '✨', filter: 'new' }
-        ],
-        socialLinks: settings.socialLinks || { instagram: "", tiktok: "", whatsapp: "" },
-        customIcons: settings.customIcons || { whatsapp: "", instagram: "", tiktok: "" },
+        quickButtons: normalizeQuickButtons(settings.quickButtons),
+        socialLinks: { instagram: "", tiktok: "", whatsapp: "", ...(settings.socialLinks || {}) },
+        customIcons: { whatsapp: "", instagram: "", tiktok: "", ...(settings.customIcons || {}) },
         whatsappWidget: settings.whatsappWidget || {
           active: true,
           number: "",
-          message: "¡Hola Luckathys! 💖 Estoy viendo la tienda y me gustaría recibir asesoría personalizada."
+          message: "¡Hola! 💖 Estoy viendo la tienda y me gustaría recibir asesoría personalizada."
         }
       });
     }

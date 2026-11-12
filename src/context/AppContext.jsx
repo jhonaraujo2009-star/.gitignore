@@ -5,14 +5,32 @@ import { checkServerHealth } from "../utils/cloudinaryUpload";
 
 const AppContext = createContext(null);
 
+const MASTER_QUICK_BUTTONS = [
+  { id: "cat", label: "Catálogo", icon: "🛍️", filter: "all" },
+  { id: "ofertas", label: "Ofertas", icon: "🔥", filter: "ofertas" },
+  { id: "top", label: "Top Ventas", icon: "🏆", filter: "top" },
+  { id: "new", label: "Lo Último", icon: "✨", filter: "new" },
+];
+
+export function normalizeQuickButtons(saved) {
+  if (!Array.isArray(saved) || saved.length === 0) return MASTER_QUICK_BUTTONS;
+  const hasTopAndNew = saved.some((b) => b.filter === "top") && saved.some((b) => b.filter === "new");
+  if (hasTopAndNew) return saved;
+  return MASTER_QUICK_BUTTONS.map((def, idx) => ({
+    ...def,
+    icon: saved[idx]?.icon && def.filter === saved[idx]?.filter ? saved[idx].icon : def.icon,
+    label: saved[idx]?.label && def.filter === saved[idx]?.filter ? saved[idx].label : def.label,
+  }));
+}
+
 const DEFAULT_SETTINGS = {
   exchangeRate: 36.5,
   whatsappNumber: "584120496690",
   freeShippingGoal: 50,
   primaryColor: "#ec4899",
   announcementText: "🚚 Envíos gratis por MRW a partir de $50",
-  appName: "Luckathys Shop",
-  appShortName: "Luckathys",
+  appName: "Lkth91Ofertas Shop",
+  appShortName: "Lkth91ofertas",
   profileImage: "",
   appIcon: "",
   splashImage: "",
@@ -20,17 +38,13 @@ const DEFAULT_SETTINGS = {
   heroTitle: "Moda & Belleza ✨",
   heroDescription: "Descubre nuestra colección exclusiva de ropa y maquillaje. Calidad y estilo en un solo lugar.",
   socialLinks: {
+    whatsapp: "",
     instagram: "",
     tiktok: "",
     facebook: "",
     twitter: "",
   },
-  quickButtons: [
-    { id: "1", label: "Catálogo", icon: "🛍️", filter: "all" },
-    { id: "2", label: "Ofertas", icon: "🔥", filter: "ofertas" },
-    { id: "3", label: "Ropa", icon: "👗", filter: "ropa" },
-    { id: "4", label: "Maquillaje", icon: "💄", filter: "maquillaje" },
-  ],
+  quickButtons: MASTER_QUICK_BUTTONS,
   legalText: "Todos los precios están expresados en dólares americanos (USD). Los precios en bolívares son referenciales basados en la tasa del día.",
   happyCustomerImages: [],
 };
@@ -58,7 +72,13 @@ export function AppProvider({ children }) {
   useEffect(() => {
     const unsub = onSnapshot(doc(db, "config", "settings"), (snap) => {
       if (snap.exists()) {
-        setSettings((prev) => ({ ...prev, ...snap.data() }));
+        const data = snap.data();
+        setSettings((prev) => ({
+          ...prev,
+          ...data,
+          socialLinks: { ...prev.socialLinks, ...(data.socialLinks || {}) },
+          quickButtons: normalizeQuickButtons(data.quickButtons),
+        }));
       }
       setLoading(false);
     });

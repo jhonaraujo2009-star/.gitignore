@@ -514,19 +514,23 @@ export default function AdminInterface() {
 
       {/* 🌟 5. REDES SOCIALES 🌟 */}
       <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 space-y-3">
-        <h3 className="font-bold text-gray-800">Redes Sociales</h3>
-        {["instagram", "tiktok", "facebook", "twitter"].map((net) => (
-          <div key={net}>
-            <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">{net}</label>
+        <h3 className="font-bold text-gray-800">Redes Sociales (visibles en el Banner)</h3>
+        {[
+          { key: "whatsapp", label: "WhatsApp", placeholder: "Ej: 04120496690 o https://wa.me/58..." },
+          { key: "instagram", label: "Instagram", placeholder: "Ej: @tutienda o https://instagram.com/..." },
+          { key: "tiktok", label: "TikTok", placeholder: "Ej: @tutienda o https://tiktok.com/@..." },
+        ].map(({ key, label, placeholder }) => (
+          <div key={key}>
+            <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">{label}</label>
             <input
-              value={form.socialLinks[net] || ""}
+              value={form.socialLinks?.[key] || ""}
               onChange={(e) =>
                 setForm({
                   ...form,
-                  socialLinks: { ...form.socialLinks, [net]: e.target.value },
+                  socialLinks: { ...form.socialLinks, [key]: e.target.value },
                 })
               }
-              placeholder={`https://${net}.com/tutienda`}
+              placeholder={placeholder}
               className="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-2.5 text-sm outline-none focus:border-pink-300"
             />
           </div>

@@ -69,7 +69,8 @@ export default function CartDrawer() {
         return `  ▪️ ${i.product.name}${i.variant ? ` [${i.variant.label}]` : ""} (x${i.quantity}) - $${(i.price * i.quantity).toFixed(2)}${oldP ? ` ~(Antes: $${(oldP * i.quantity).toFixed(2)})~` : ""}`;
       }).join("\n");
       
-      const message = `✨ *LUCKATHYS SHOP • NUEVO PEDIDO* ✨\n` +
+      const storeTitle = (settings?.appName || "LKTH91OFERTAS SHOP").toUpperCase();
+      const message = `✨ *${storeTitle} • NUEVO PEDIDO* ✨\n` +
                       `━━━━━━━━━━━━━━━━━━━━━━\n\n` +
                       `${customer.name ? `👤 *Cliente:* ${customer.name}\n` : ""}` +
                       `${customer.phone ? `📱 *Teléfono:* ${customer.phone}\n` : ""}` +
@@ -166,7 +167,21 @@ export default function CartDrawer() {
                             <div className="flex items-center gap-3 bg-white border border-gray-200 rounded-full p-1 shadow-sm">
                               <button onClick={() => updateQuantity(item.key, item.quantity - 1)} className="w-7 h-7 flex items-center justify-center text-gray-400 font-bold">-</button>
                               <span className="text-xs font-black w-4 text-center">{item.quantity}</span>
-                              <button onClick={() => updateQuantity(item.key, item.quantity + 1)} className="w-7 h-7 flex items-center justify-center bg-black text-white rounded-full font-bold shadow-md">+</button>
+                              <button
+                                onClick={() => {
+                                  const maxStock = item.variant
+                                    ? (item.variant.stock ?? 99)
+                                    : (item.product?.totalStock ?? 99);
+                                  if (item.quantity >= maxStock) {
+                                    toast.error(`Solo hay ${maxStock} disponible(s) en stock`);
+                                    return;
+                                  }
+                                  updateQuantity(item.key, item.quantity + 1);
+                                }}
+                                className="w-7 h-7 flex items-center justify-center bg-black text-white rounded-full font-bold shadow-md"
+                              >
+                                +
+                              </button>
                             </div>
                           </div>
                         </div>
@@ -203,8 +218,14 @@ export default function CartDrawer() {
                             : "border-gray-100 bg-gray-50/50 hover:border-pink-200"
                         }`}
                       >
-                        <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-2xl shadow-sm">
-                          {pm.bankName?.toLowerCase().includes('zelle') ? "💎" : "🏦"}
+                        <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-2xl shadow-sm overflow-hidden p-1">
+                          {pm.logo ? (
+                            <img src={pm.logo} alt={pm.bankName} className="w-full h-full object-contain" />
+                          ) : pm.bankName?.toLowerCase().includes('zelle') ? (
+                            "💎"
+                          ) : (
+                            "🏦"
+                          )}
                         </div>
                         <div className="text-left flex-1">
                           <p className="text-[13px] font-black text-gray-800 uppercase leading-none mb-1">{pm.bankName}</p>
@@ -247,22 +268,37 @@ export default function CartDrawer() {
             )}
 
             {/* CUPONES (Solo en Paso 1) */}
-            {step === 1 && !coupon && (
-              <div className="flex gap-2">
-                <input 
-                  value={couponCode} 
-                  onChange={e => setCouponCode(e.target.value)} 
-                  placeholder="CÓDIGO DE CUPÓN" 
-                  className="flex-1 bg-gray-50 border border-gray-100 rounded-2xl px-4 py-2 text-[10px] font-black outline-none focus:border-pink-200"
-                />
-                <button 
-                  onClick={applyCoupon} 
-                  disabled={checkingCoupon}
-                  className="px-6 py-2 bg-black text-white rounded-2xl text-[10px] font-black uppercase tracking-widest disabled:opacity-50"
-                >
-                  {checkingCoupon ? "..." : "Aplicar"}
-                </button>
-              </div>
+            {step === 1 && (
+              !coupon ? (
+                <div className="flex gap-2">
+                  <input 
+                    value={couponCode} 
+                    onChange={e => setCouponCode(e.target.value)} 
+                    placeholder="CÓDIGO DE CUPÓN" 
+                    className="flex-1 bg-gray-50 border border-gray-100 rounded-2xl px-4 py-2 text-[10px] font-black outline-none focus:border-pink-200 uppercase"
+                  />
+                  <button 
+                    onClick={applyCoupon} 
+                    disabled={checkingCoupon}
+                    className="px-6 py-2 bg-black text-white rounded-2xl text-[10px] font-black uppercase tracking-widest disabled:opacity-50"
+                  >
+                    {checkingCoupon ? "..." : "Aplicar"}
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between bg-green-50 border border-green-200 rounded-2xl px-4 py-2">
+                  <span className="text-[11px] font-black text-green-700">
+                    🎟️ Cupón activo: {coupon.code}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { setCoupon(null); setCouponCode(""); }}
+                    className="text-[10px] font-black text-red-500 hover:text-red-700"
+                  >
+                    ✕ Quitar
+                  </button>
+                </div>
+              )
             )}
 
             {/* RESUMEN DE PRECIOS */}

@@ -25,11 +25,12 @@ export default function AdminSessions() {
     if (!newName.trim() || adding) return;
     setAdding(true);
     try {
+      const nextOrder = sessions.reduce((max, s) => Math.max(max, Number(s.order) || 0), -1) + 1;
       await addDoc(collection(db, "sessions"), {
         name: newName.trim(),
         slug: newName.trim().toLowerCase().replace(/\s+/g, "-"),
         hidden: false,
-        order: sessions.length,
+        order: nextOrder,
         createdAt: serverTimestamp(),
       });
       setNewName("");
@@ -39,6 +40,21 @@ export default function AdminSessions() {
       toast.error("Error al crear sesión");
     } finally {
       setAdding(false);
+    }
+  };
+
+  const moveSession = async (index, direction) => {
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= sessions.length) return;
+    const current = sessions[index];
+    const neighbor = sessions[targetIndex];
+    try {
+      await Promise.all([
+        updateDoc(doc(db, "sessions", current.id), { order: targetIndex }),
+        updateDoc(doc(db, "sessions", neighbor.id), { order: index }),
+      ]);
+    } catch {
+      toast.error("Error al reordenar");
     }
   };
 
@@ -80,16 +96,40 @@ export default function AdminSessions() {
           <p className="text-center text-gray-400 py-8 text-sm">No hay sesiones todavía.</p>
         ) : (
           <div className="divide-y divide-gray-50">
-            {sessions.map((s) => (
+            {sessions.map((s, idx) => (
               <div key={s.id} className="flex items-center gap-3 px-5 py-4">
+                <div className="flex flex-col gap-0.5">
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => moveSession(idx, -1)}
+                    className="text-[10px] leading-none text-gray-400 hover:text-gray-800 disabled:opacity-25 px-1"
+                    title="Subir"
+                  >
+                    ▲
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === sessions.length - 1}
+                    onClick={() => moveSession(idx, 1)}
+                    className="text-[10px] leading-none text-gray-400 hover:text-gray-800 disabled:opacity-25 px-1"
+                    title="Bajar"
+                  >
+                    ▼
+                  </button>
+                </div>
                 <div className="flex-1">
                   {editId === s.id ? (
                     <input
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
                       onBlur={async () => {
-                        if (editName.trim() && editName !== s.name) {
-                          await updateSession(s.id, { name: editName });
+                        const clean = editName.trim();
+                        if (clean && clean !== s.name) {
+                          await updateSession(s.id, {
+                            name: clean,
+                            slug: clean.toLowerCase().replace(/\s+/g, "-"),
+                          });
                         }
                         setEditId(null);
                       }}
