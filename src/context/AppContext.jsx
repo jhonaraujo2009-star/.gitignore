@@ -75,7 +75,16 @@ export function AppProvider({ children }) {
     if (!settings) return;
 
     if (settings.appName) {
-      document.title = settings.appName;
+      document.title = settings.heroTitle
+        ? `${settings.appName} | ${settings.heroTitle}`
+        : settings.appName;
+    }
+
+    if (settings.heroDescription) {
+      const metaDesc = document.querySelector("meta[name='description']");
+      if (metaDesc) {
+        metaDesc.setAttribute("content", settings.heroDescription);
+      }
     }
 
     if (settings.appIcon) {
