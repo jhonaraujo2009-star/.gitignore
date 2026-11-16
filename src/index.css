@@ -50,3 +50,12 @@ img[loading="lazy"] {
 .animate-float {
   animation: float 4s ease-in-out infinite;
 }
+
+@keyframes shine {
+  0% { transform: translateX(-130%) skewX(-20deg); }
+  45%, 100% { transform: translateX(230%) skewX(-20deg); }
+}
+
+.animate-shine {
+  animation: shine 3.8s ease-in-out infinite;
+}

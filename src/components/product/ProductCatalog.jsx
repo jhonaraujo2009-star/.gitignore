@@ -1,7 +1,14 @@
 import { useState, useEffect } from "react";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "../../config/firebase";
+import { getProductPricing } from "../../utils/pricingUtils";
 import ProductCard from "./ProductCard";
+
+function getProductStock(p) {
+  return p.variants?.length
+    ? p.variants.reduce((sum, v) => sum + (v.stock || 0), 0)
+    : (p.totalStock ?? 0);
+}
 
 export default function ProductCatalog({ activeFilter, onProductClick, onFilter }) {
   const [sessions, setSessions] = useState([]);
@@ -93,8 +100,22 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
   const isNewArrivals = activeFilter === "new";
   const isOfertas = activeFilter === "ofertas";
   const isWishlist = activeFilter === "wishlist";
+  const isDollarOne = activeFilter === "dollar1";
+  const isDollarTwo = activeFilter === "dollar2";
 
-  if (isTopTen) {
+  if (isDollarOne) {
+    // Solo artículos cuyo precio final actual es exactamente $1
+    filtered = products
+      .filter((p) => Math.abs(getProductPricing(p).finalPrice - 1) < 0.001)
+      .sort((a, b) => (getProductStock(b) > 0 ? 1 : 0) - (getProductStock(a) > 0 ? 1 : 0));
+
+  } else if (isDollarTwo) {
+    // Solo artículos cuyo precio final actual es exactamente $2
+    filtered = products
+      .filter((p) => Math.abs(getProductPricing(p).finalPrice - 2) < 0.001)
+      .sort((a, b) => (getProductStock(b) > 0 ? 1 : 0) - (getProductStock(a) > 0 ? 1 : 0));
+
+  } else if (isTopTen) {
     // Solo productos con ventas reales
     filtered = [...products]
       .filter(p => (p.salesCount || 0) > 0)
@@ -157,8 +178,8 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
   // Si no hay filtro, muestra las categorías/sesiones
   if (!activeFilter || activeFilter === "all") {
     return (
-      <div className="px-4 pb-24 space-y-10 animate-in fade-in duration-500">
-        <div className="py-8 text-center">
+      <div className="px-4 pb-24 space-y-8 animate-in fade-in duration-500">
+        <div className="pt-4 pb-2 text-center">
           <h2 className="text-[10px] font-black tracking-[0.5em] text-gray-400 uppercase mb-2 text-center">
             Exclusividad
           </h2>
@@ -206,16 +227,19 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
   }
 
   const visibleProducts = filtered.slice(0, visibleCount);
+  const currentSessionName = sessions.find((s) => s.id === activeFilter)?.name;
 
   return (
     <div className="px-4 pb-24 animate-in fade-in duration-500">
-      <div className="flex flex-col items-center py-12">
+      <div className="flex flex-col items-center py-8">
         <h2 className="text-2xl font-light tracking-[0.2em] text-gray-900 uppercase text-center flex items-center gap-2">
-          {isTopTen ? "🏆 Ranking Top 10" : 
+          {isDollarOne ? "🔥 Todo a $1" :
+           isDollarTwo ? "⚡ Todo a $2" :
+           isTopTen ? "🏆 Ranking Top 10" : 
            isNewArrivals ? "✨ Lo Nuevo" : 
            isOfertas ? "🔥 Ofertas Hot" : 
            isWishlist ? "💖 Mis Favoritos" : 
-           "Colección"}
+           currentSessionName || "Colección"}
         </h2>
         <button 
           onClick={() => onFilter("all")} 
@@ -228,10 +252,16 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
       {filtered.length === 0 ? (
         <div className="text-center py-20 animate-in zoom-in-95 duration-500">
           <span className="text-6xl block mb-4 grayscale opacity-40">
-            {isWishlist ? "💔" : "👗"}
+            {isWishlist ? "💔" : isDollarOne || isDollarTwo ? "🏷️" : "👗"}
           </span>
           <p className="text-gray-400 font-bold text-sm uppercase tracking-widest">
-            {isWishlist ? "Aún no tienes favoritos." : "Cargando catálogo..."}
+            {isWishlist
+              ? "Aún no tienes favoritos."
+              : isDollarOne
+              ? "No hay artículos de $1 disponibles."
+              : isDollarTwo
+              ? "No hay artículos de $2 disponibles."
+              : "No hay artículos en esta sección."}
           </p>
           {isWishlist && (
             <p className="text-[10px] text-gray-400 mt-2">
