@@ -4,6 +4,7 @@ import { db } from "../../config/firebase";
 import { useApp } from "../../context/AppContext";
 import { useCart } from "../../context/CartContext";
 import { getProductPricing } from "../../utils/pricingUtils";
+import { getThumbUrl, handleThumbError } from "../../utils/imageUrl";
 import toast from "react-hot-toast";
 
 export default function ProductModal({ product, onClose }) {
@@ -152,6 +153,7 @@ export default function ProductModal({ product, onClose }) {
                 <img 
                   src={galleryImages[activeImage] || galleryImages[0]} 
                   alt={product.name} 
+                  decoding="async"
                   className="w-full h-full object-contain" 
                 />
               ) : (
@@ -168,7 +170,14 @@ export default function ProductModal({ product, onClose }) {
                     onClick={() => setActiveImage(i)} 
                     className={`relative w-16 h-20 rounded-xl overflow-hidden flex-shrink-0 transition-all duration-300 border-2 ${i === activeImage ? "border-pink-500 shadow-lg scale-105" : "border-transparent opacity-60 hover:opacity-100"}`}
                   >
-                    <img src={img} className="w-full h-full object-cover" alt={`Vista ${i + 1}`} />
+                    <img
+                      src={getThumbUrl(img)}
+                      onError={handleThumbError(img)}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                      alt={`Vista ${i + 1}`}
+                    />
                   </button>
                 ))}
               </div>

@@ -5,6 +5,7 @@ import {
 import { db } from "../../config/firebase";
 import { useApp } from "../../context/AppContext";
 import { getProductPricing } from "../../utils/pricingUtils";
+import { getThumbUrl, handleThumbError } from "../../utils/imageUrl";
 import toast from "react-hot-toast";
 
 const DAYS_ES = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
@@ -357,7 +358,18 @@ export default function AdminInvoice() {
                     return (
                       <button key={item.uniqueKey} onClick={() => addItem(item)} className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-green-50/60 transition-colors text-left group">
                         <div className="w-10 h-10 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
-                          {item.image ? <img src={item.image} className="w-full h-full object-cover" /> : <span className="flex items-center justify-center h-full text-gray-300 text-xs">📦</span>}
+                          {item.image ? (
+                            <img
+                              src={getThumbUrl(item.image)}
+                              onError={handleThumbError(item.image)}
+                              loading="lazy"
+                              decoding="async"
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="flex items-center justify-center h-full text-gray-300 text-xs">📦</span>
+                          )}
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-bold text-gray-800 truncate">{item.displayName}</p>
@@ -392,7 +404,18 @@ export default function AdminInvoice() {
                   {invoiceItems.map(item => (
                     <div key={item.uniqueKey} className="flex items-center gap-2.5 px-4 py-2.5">
                       <div className="w-9 h-9 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
-                        {item.image ? <img src={item.image} className="w-full h-full object-cover" /> : <span className="flex items-center justify-center h-full text-gray-300 text-[10px]">📦</span>}
+                        {item.image ? (
+                          <img
+                            src={getThumbUrl(item.image)}
+                            onError={handleThumbError(item.image)}
+                            loading="lazy"
+                            decoding="async"
+                            alt=""
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="flex items-center justify-center h-full text-gray-300 text-[10px]">📦</span>
+                        )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-bold text-gray-800 truncate">{item.name}</p>

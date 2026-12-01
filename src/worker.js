@@ -64,16 +64,26 @@ export default {
       // A. Intentar servir el archivo desde R2 (fotos.lkth91ofertas.com)
       let res = await fetch(`https://fotos.lkth91ofertas.com/${filename}`);
 
-      // B. Si no existe con esa extensión (ej. se guardó como .webp y se pidió como .jpg), intentar con .webp
+      // B. Si se pidió una miniatura (thumb_...) que aún no está en R2, servir la original desde R2 al instante
+      if (res.status === 404 && filename.startsWith("thumb_")) {
+        const originalName = filename.slice(6);
+        const origRes = await fetch(`https://fotos.lkth91ofertas.com/${originalName}`);
+        if (origRes.ok) {
+          res = origRes;
+        }
+      }
+
+      // C. Si no existe con esa extensión (ej. se guardó como .webp y se pidió como .jpg), intentar con .webp
       if (res.status === 404) {
-        const baseName = filename.replace(/\.[^/.]+$/, "");
+        const cleanName = filename.startsWith("thumb_") ? filename.slice(6) : filename;
+        const baseName = cleanName.replace(/\.[^/.]+$/, "");
         const webpRes = await fetch(`https://fotos.lkth91ofertas.com/${baseName}.webp`);
         if (webpRes.ok) {
           res = webpRes;
         }
       }
 
-      // C. Si R2 aún no la tiene (recién subida o en sincronización), buscar en el servidor local de la PC
+      // D. Si R2 aún no la tiene (recién subida o en sincronización), buscar en el servidor local de la PC
       if (res.status === 404) {
         try {
           const localRes = await fetch(`https://api.lkth91ofertas.com/uploads/${filename}`);

@@ -6,6 +6,7 @@ import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
 import { getProductPricing } from "../../utils/pricingUtils";
+import { getThumbUrl, handleThumbError } from "../../utils/imageUrl";
 import VisitCounter from "./VisitCounter";
 
 // 🌟 MAGIA: Añadimos onFilter aquí arriba sin borrar onProductClick
@@ -115,7 +116,14 @@ export default function Header({ onProductClick, onFilter }) {
                     className="w-full flex items-center gap-4 p-3 hover:bg-pink-50/50 rounded-2xl transition-colors text-left group"
                   >
                     {thumb ? (
-                      <img src={thumb} alt={p.name} className="w-14 h-16 object-cover rounded-xl shadow-sm group-hover:scale-105 transition-transform" />
+                      <img
+                        src={getThumbUrl(thumb)}
+                        onError={handleThumbError(thumb)}
+                        loading="lazy"
+                        decoding="async"
+                        alt={p.name}
+                        className="w-14 h-16 object-cover rounded-xl shadow-sm group-hover:scale-105 transition-transform"
+                      />
                     ) : (
                       <div className="w-14 h-16 bg-gray-100 rounded-xl" />
                     )}

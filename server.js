@@ -178,7 +178,7 @@ const apiLimiter = createRateLimiter({
 });
 const strictAdminLimiter = createRateLimiter({
   windowMs: 60_000,
-  max: 35,
+  max: 100,
   message: "Límite de operaciones de administrador alcanzado. Espera 1 minuto.",
 });
 
@@ -321,9 +321,11 @@ function hasValidImageMagicBytes(buf) {
   return false;
 }
 
+const MAX_UPLOAD_BYTES = 6 * 1024 * 1024; // Máximo 6 MB por imagen
+
 const upload = multer({
   storage: multer.memoryStorage(), // En memoria primero: nada toca el disco sin ser validado
-  limits: { fileSize: 12 * 1024 * 1024, files: 1 }, // Máx 12MB
+  limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 }, // Máx 6MB por imagen
   fileFilter: (_req, file, cb) => {
     if (ALLOWED_MIME_TYPES.has(file.mimetype)) {
       cb(null, true);
@@ -333,6 +335,58 @@ const upload = multer({
   },
 });
 
+// Respaldo asíncrono no bloqueante a Cloudflare R2 (con 1 reintento automático)
+function backupBufferToR2Async(key, buffer, contentType, actorEmail = "system") {
+  if (!s3R2) return;
+  const uploadOnce = () =>
+    s3R2.send(
+      new PutObjectCommand({
+        Bucket: R2_BUCKET,
+        Key: key,
+        Body: buffer,
+        ContentType: contentType,
+        CacheControl: "public, max-age=31536000, immutable",
+      })
+    );
+
+  uploadOnce()
+    .then(() => {
+      console.log(`☁️ Imagen ${key} respaldada en Cloudflare R2 (por ${actorEmail})`);
+    })
+    .catch(async (err) => {
+      console.warn(`⚠️ Reintentando respaldo R2 para ${key}: ${err.message}`);
+      try {
+        await new Promise((r) => setTimeout(r, 1200));
+        await uploadOnce();
+        console.log(`☁️ Imagen ${key} respaldada en R2 en segundo intento`);
+      } catch (retryErr) {
+        console.error(`⚠️ Error definitivo respaldando ${key} en R2:`, retryErr.message);
+      }
+    });
+}
+
+// Control de generación concurrente de miniaturas on-the-fly (evita bloqueos en Windows)
+const inflightThumbs = new Map();
+
+async function generateThumbBuffer(sourceInput) {
+  return sharp(sourceInput)
+    .rotate()
+    .resize({
+      width: 520,
+      height: 650,
+      fit: "inside",
+      withoutEnlargement: true,
+      kernel: sharp.kernel.lanczos3,
+    })
+    .webp({
+      quality: 82,
+      alphaQuality: 90,
+      smartSubsample: true,
+      effort: 3,
+    })
+    .toBuffer();
+}
+
 app.post(
   "/api/upload",
   strictAdminLimiter,
@@ -340,6 +394,9 @@ app.post(
   (req, res, next) => {
     upload.single("file")(req, res, (err) => {
       if (err) {
+        if (err.code === "LIMIT_FILE_SIZE") {
+          return res.status(400).json({ error: "La imagen supera el límite máximo permitido de 6 MB." });
+        }
         return res.status(400).json({ error: err.message || "Archivo inválido" });
       }
       next();
@@ -364,45 +421,51 @@ app.post(
         .slice(0, 40);
 
       const webpFilename = `${Date.now()}-${Math.round(Math.random() * 1e6)}-${baseName || "img"}.webp`;
+      const thumbFilename = `thumb_${webpFilename}`;
       const webpPath = path.join(uploadsDir, webpFilename);
+      const thumbPath = path.join(uploadsDir, thumbFilename);
 
-      // Re-codificar con Sharp (destruye cualquier payload oculto en metadatos y optimiza a WebP)
-      const optimizedBuffer = await sharp(req.file.buffer)
-        .rotate()
-        .resize({
-          width: 1200,
-          height: 1200,
-          fit: "inside",
-          withoutEnlargement: true,
-        })
-        .webp({ quality: 82 })
-        .toBuffer();
+      // Procesamiento paralelo con Sharp (motor C++ libvips):
+      // 1) Versión HD Máxima Nitidez (1600px, Lanczos3, WebP calidad 90, chroma inteligente)
+      // 2) Miniatura ultra-ligera (520px, WebP calidad 82) para catálogo/tarjetas sin lag
+      const [optimizedBuffer, thumbBuffer] = await Promise.all([
+        sharp(req.file.buffer)
+          .rotate()
+          .resize({
+            width: 1600,
+            height: 1600,
+            fit: "inside",
+            withoutEnlargement: true,
+            kernel: sharp.kernel.lanczos3,
+          })
+          .webp({
+            quality: 90,
+            alphaQuality: 95,
+            smartSubsample: true,
+            effort: 4,
+          })
+          .toBuffer(),
+        generateThumbBuffer(req.file.buffer),
+      ]);
 
-      await fs.promises.writeFile(webpPath, optimizedBuffer);
+      await Promise.all([
+        fs.promises.writeFile(webpPath, optimizedBuffer),
+        fs.promises.writeFile(thumbPath, thumbBuffer),
+      ]);
 
-      // Respaldo instantáneo a Cloudflare R2
-      if (s3R2) {
-        try {
-          await s3R2.send(
-            new PutObjectCommand({
-              Bucket: R2_BUCKET,
-              Key: webpFilename,
-              Body: optimizedBuffer,
-              ContentType: "image/webp",
-              CacheControl: "public, max-age=31536000, immutable",
-            })
-          );
-          console.log(`☁️ Imagen ${webpFilename} respaldada en Cloudflare R2 (por ${req.adminUser?.email})`);
-        } catch (err) {
-          console.error(`⚠️ Error respaldando ${webpFilename} en R2:`, err.message);
-        }
-      }
+      // Respaldo instantáneo en segundo plano a Cloudflare R2 (no congela la subida)
+      backupBufferToR2Async(webpFilename, optimizedBuffer, "image/webp", req.adminUser?.email);
+      backupBufferToR2Async(thumbFilename, thumbBuffer, "image/webp", req.adminUser?.email);
 
       const relativeUrl = `/uploads/${webpFilename}`;
+      const thumbUrl = `/uploads/${thumbFilename}`;
       return res.json({
         url: relativeUrl,
         secure_url: relativeUrl,
+        thumb_url: thumbUrl,
         filename: webpFilename,
+        size: optimizedBuffer.length,
+        thumbSize: thumbBuffer.length,
       });
     } catch (err) {
       console.error("Error al procesar imagen:", err.message);
@@ -685,19 +748,68 @@ app.use(
   "/uploads",
   express.static(uploadsDir, {
     maxAge: "30d",
+    immutable: true,
     etag: true,
   })
 );
 
-app.get("/uploads/:filename", (req, res) => {
+app.get("/uploads/:filename", async (req, res) => {
   const safeFilename = path.basename(req.params.filename || "");
+  const resolvedUploadsDir = path.resolve(uploadsDir);
+
+  // Acelerador automático de miniaturas (thumb_<nombre>.webp) con caché en disco + R2
+  if (safeFilename.startsWith("thumb_")) {
+    const originalBase = path.parse(safeFilename.slice(6)).name;
+    const thumbTarget = path.resolve(uploadsDir, `thumb_${originalBase}.webp`);
+
+    if (!thumbTarget.startsWith(resolvedUploadsDir)) {
+      return res.status(403).send("Acceso denegado");
+    }
+
+    if (fs.existsSync(thumbTarget)) {
+      res.setHeader("Cache-Control", "public, max-age=2592000, immutable");
+      return res.sendFile(thumbTarget);
+    }
+
+    const sourceCandidates = [".webp", ".jpg", ".jpeg", ".png", ".gif"].map((ext) =>
+      path.resolve(uploadsDir, `${originalBase}${ext}`)
+    );
+    const sourcePath = sourceCandidates.find(
+      (candidate) => candidate.startsWith(resolvedUploadsDir) && fs.existsSync(candidate)
+    );
+
+    if (!sourcePath) {
+      return res.status(404).send("Imagen no encontrada");
+    }
+
+    try {
+      let pending = inflightThumbs.get(thumbTarget);
+      if (!pending) {
+        pending = (async () => {
+          const buf = await generateThumbBuffer(sourcePath);
+          await fs.promises.writeFile(thumbTarget, buf);
+          backupBufferToR2Async(`thumb_${originalBase}.webp`, buf, "image/webp", "thumb-cache");
+          return buf;
+        })().finally(() => inflightThumbs.delete(thumbTarget));
+        inflightThumbs.set(thumbTarget, pending);
+      }
+      const thumbBuf = await pending;
+      res.setHeader("Content-Type", "image/webp");
+      res.setHeader("Cache-Control", "public, max-age=2592000, immutable");
+      return res.send(thumbBuf);
+    } catch (err) {
+      console.warn(`⚠️ Fallback a original para ${safeFilename}:`, err.message);
+      return res.sendFile(sourcePath);
+    }
+  }
+
   const parsed = path.parse(safeFilename);
   const candidates = [".webp", ".jpg", ".jpeg", ".png", ".gif"].map((ext) =>
     path.resolve(uploadsDir, `${parsed.name}${ext}`)
   );
-  const resolvedUploadsDir = path.resolve(uploadsDir);
   for (const candidate of candidates) {
     if (candidate.startsWith(resolvedUploadsDir) && fs.existsSync(candidate)) {
+      res.setHeader("Cache-Control", "public, max-age=2592000, immutable");
       return res.sendFile(candidate);
     }
   }

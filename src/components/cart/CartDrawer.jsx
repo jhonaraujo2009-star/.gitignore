@@ -4,6 +4,7 @@ import { db } from "../../config/firebase";
 import { useCart } from "../../context/CartContext";
 import { useApp } from "../../context/AppContext";
 import { cleanPhoneForWhatsApp } from "../../utils/phoneUtils";
+import { getThumbUrl, handleThumbError } from "../../utils/imageUrl";
 import toast from "react-hot-toast";
 
 export default function CartDrawer() {
@@ -141,7 +142,14 @@ export default function CartDrawer() {
                     return (
                       <div key={item.key} className="flex gap-4 bg-gray-50/50 border border-gray-100 p-4 rounded-[2rem] group transition-all">
                         <div className="w-20 h-24 bg-gray-100 rounded-2xl overflow-hidden flex-shrink-0 shadow-sm">
-                          <img src={item.product.image || item.product.images?.[0]} className="w-full h-full object-cover" alt="" />
+                          <img
+                            src={getThumbUrl(item.product.image || item.product.images?.[0])}
+                            onError={handleThumbError(item.product.image || item.product.images?.[0])}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                            alt=""
+                          />
                         </div>
                         <div className="flex-1 flex flex-col justify-between py-1">
                           <div>

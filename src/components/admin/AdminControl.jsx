@@ -7,6 +7,7 @@ import { db } from "../../config/firebase";
 import { useApp } from "../../context/AppContext";
 import toast from "react-hot-toast";
 import { compressAndUpload } from "../../utils/cloudinaryUpload";
+import { getThumbUrl, handleThumbError } from "../../utils/imageUrl";
 
 // ==========================================
 // ADMIN CONTROL — Gestión Rápida de Inventario
@@ -536,7 +537,14 @@ export default function AdminControl() {
                         {/* Thumbnail */}
                         <div className="w-14 h-14 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0 shadow-sm border border-gray-100">
                           {p.images?.[0] ? (
-                            <img src={p.images[0]} alt={p.name} className="w-full h-full object-cover" />
+                            <img
+                              src={getThumbUrl(p.images[0])}
+                              onError={handleThumbError(p.images[0])}
+                              loading="lazy"
+                              decoding="async"
+                              alt={p.name}
+                              className="w-full h-full object-cover"
+                            />
                           ) : (
                             <span className="flex items-center justify-center h-full text-gray-300 text-lg">🖼️</span>
                           )}

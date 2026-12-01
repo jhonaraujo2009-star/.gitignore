@@ -204,6 +204,8 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
                 {img && (
                   <img 
                     src={img} 
+                    loading="lazy"
+                    decoding="async"
                     className="absolute inset-0 w-full h-full object-cover transition-transform duration-[3s] group-hover:scale-110" 
                     alt={session.name} 
                   />

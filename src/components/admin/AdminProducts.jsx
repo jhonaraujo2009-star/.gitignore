@@ -5,7 +5,8 @@ import {
 import { db } from "../../config/firebase";
 import { useApp } from "../../context/AppContext";
 import toast from "react-hot-toast";
-import { compressAndUpload } from "../../utils/cloudinaryUpload";
+import { compressAndUploadMany } from "../../utils/cloudinaryUpload";
+import { getThumbUrl, handleThumbError } from "../../utils/imageUrl";
 
 // ==========================================
 // 1. VARIANT MANAGER
@@ -73,6 +74,7 @@ function ProductForm({ sessions, product, onClose }) {
     offerEndsAt: product?.offerEndsAt || null,
   });
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState("");
   const [saving, setSaving] = useState(false);
 
   const handleImages = async (e) => {
@@ -80,21 +82,25 @@ function ProductForm({ sessions, product, onClose }) {
       toast.error("⚠️ Servidor local apagado: Enciende tu PC servidor para subir fotos.");
       return;
     }
-    const files = Array.from(e.target.files);
+    const files = Array.from(e.target.files || []);
     if (!files.length) return;
     setUploading(true);
-    
+    setUploadProgress(`0/${files.length}`);
+
     try {
-      const urls = await Promise.all(
-        files.map((f) => compressAndUpload(f))
-      );
+      const urls = await compressAndUploadMany(files, {
+        concurrency: 2,
+        onProgress: (done, total) => setUploadProgress(`${done}/${total}`),
+      });
       setForm((prev) => ({ ...prev, images: [...prev.images, ...urls] }));
-      toast.success("Imágenes listas");
+      toast.success(files.length > 1 ? `${files.length} imágenes HD listas ✅` : "Imagen HD lista ✅");
     } catch (error) {
       console.error(error);
       toast.error(error.message || "Error al subir las imágenes");
     } finally {
       setUploading(false);
+      setUploadProgress("");
+      e.target.value = "";
     }
   };
 
@@ -240,7 +246,14 @@ function ProductForm({ sessions, product, onClose }) {
             <div className="grid grid-cols-3 gap-2">
               {form.images.map((url, i) => (
                 <div key={i} className="relative aspect-square rounded-xl overflow-hidden bg-gray-100">
-                  <img src={url} alt="" className="w-full h-full object-cover" />
+                  <img
+                    src={getThumbUrl(url)}
+                    onError={handleThumbError(url)}
+                    loading="lazy"
+                    decoding="async"
+                    alt=""
+                    className="w-full h-full object-cover"
+                  />
                   <button onClick={() => removeImage(url)}
                     className="absolute top-1 right-1 w-5 h-5 bg-red-500 text-white rounded-full text-xs flex items-center justify-center">✕</button>
                 </div>
@@ -256,7 +269,9 @@ function ProductForm({ sessions, product, onClose }) {
                     <span className="text-[9px] font-black text-amber-800 leading-tight mt-1">PC Apagada</span>
                   </>
                 ) : uploading ? (
-                  <span className="text-xs text-gray-400 animate-pulse">Subiendo...</span>
+                  <span className="text-xs text-gray-400 animate-pulse">
+                    Subiendo{uploadProgress ? ` ${uploadProgress}` : "..."}
+                  </span>
                 ) : (
                   <span className="text-gray-400 text-2xl">+</span>
                 )}
@@ -429,54 +444,59 @@ export default function AdminProducts() {
                   </div>
                 </button>
 
-                {/* 🌟 LA MAGIA DE CSS GRID: Adiós saltos y cortes 🌟 */}
-                <div 
-                  className={`grid transition-all duration-500 ease-in-out ${
-                    isExpanded(group.id) ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-                  }`}
-                >
-                  <div className="overflow-hidden">
-                    <div className="border-t border-gray-50 divide-y divide-gray-50/50">
-                      {group.items.length === 0 ? (
-                        <div className="p-5 text-center text-xs text-gray-400 italic">No hay productos en esta categoría.</div>
-                      ) : (
-                        group.items.map((p) => {
-                          const stock = p.variants?.length
-                            ? p.variants.reduce((s, v) => s + (v.stock || 0), 0)
-                            : (p.totalStock ?? 0);
+                {/* 🌟 Acordeón optimizado: solo monta productos e imágenes cuando la categoría está abierta */}
+                {isExpanded(group.id) && (
+                  <div className="border-t border-gray-50 divide-y divide-gray-50/50">
+                    {group.items.length === 0 ? (
+                      <div className="p-5 text-center text-xs text-gray-400 italic">No hay productos en esta categoría.</div>
+                    ) : (
+                      group.items.map((p) => {
+                        const stock = p.variants?.length
+                          ? p.variants.reduce((s, v) => s + (v.stock || 0), 0)
+                          : (p.totalStock ?? 0);
 
-                          return (
-                            <div key={p.id} className="flex items-center gap-4 px-6 py-4 hover:bg-pink-50/30 transition-colors group/item">
-                              <div className="w-4 border-b-2 border-l-2 border-gray-100 h-8 -mt-8 ml-2 rounded-bl-lg absolute" />
-                              
-                              <div className="ml-8 w-12 h-12 rounded-xl overflow-hidden bg-gray-50 shadow-sm flex-shrink-0">
-                                {p.images?.[0] ? <img src={p.images[0]} alt={p.name} className="w-full h-full object-cover" /> : <span className="flex items-center justify-center h-full text-gray-300">🖼️</span>}
-                              </div>
-                              
-                              <div className="flex-1 min-w-0">
-                                <p className="text-sm font-bold text-gray-800 truncate flex items-center gap-2">
-                                  {p.name} 
-                                  {p.offerEndsAt > Date.now() && <span className="px-1.5 py-0.5 bg-red-100 text-red-600 text-[9px] rounded-md font-black animate-pulse">⚡ OFERTA</span>}
-                                </p>
-                                <div className="flex items-center gap-2 mt-0.5">
-                                  <span className={`text-xs font-black ${p.oldPrice || (p.offerEndsAt > Date.now()) ? "text-pink-500" : "text-gray-500"}`}>${p.price}</span>
-                                  {p.oldPrice && <span className="line-through text-gray-300 text-[10px]">${p.oldPrice}</span>}
-                                  <span className="text-gray-300 text-[10px]">|</span>
-                                  <span className="text-[10px] font-bold text-gray-400">Stock: {stock}</span>
-                                </div>
-                              </div>
-
-                              <div className="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover/item:opacity-100 transition-opacity">
-                                <button onClick={(e) => editProduct(p, e)} className="p-2 rounded-xl bg-white shadow-sm border border-gray-100 text-gray-500 hover:text-pink-500 hover:border-pink-200 transition-all text-sm">✏️</button>
-                                <button onClick={(e) => deleteProduct(p.id, e)} className="p-2 rounded-xl bg-white shadow-sm border border-gray-100 text-gray-500 hover:text-red-500 hover:border-red-200 transition-all text-sm">🗑️</button>
+                        return (
+                          <div key={p.id} className="flex items-center gap-4 px-6 py-4 hover:bg-pink-50/30 transition-colors group/item">
+                            <div className="w-4 border-b-2 border-l-2 border-gray-100 h-8 -mt-8 ml-2 rounded-bl-lg absolute" />
+                            
+                            <div className="ml-8 w-12 h-12 rounded-xl overflow-hidden bg-gray-50 shadow-sm flex-shrink-0">
+                              {p.images?.[0] ? (
+                                <img
+                                  src={getThumbUrl(p.images[0])}
+                                  onError={handleThumbError(p.images[0])}
+                                  loading="lazy"
+                                  decoding="async"
+                                  alt={p.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <span className="flex items-center justify-center h-full text-gray-300">🖼️</span>
+                              )}
+                            </div>
+                            
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-bold text-gray-800 truncate flex items-center gap-2">
+                                {p.name} 
+                                {p.offerEndsAt > Date.now() && <span className="px-1.5 py-0.5 bg-red-100 text-red-600 text-[9px] rounded-md font-black animate-pulse">⚡ OFERTA</span>}
+                              </p>
+                              <div className="flex items-center gap-2 mt-0.5">
+                                <span className={`text-xs font-black ${p.oldPrice || (p.offerEndsAt > Date.now()) ? "text-pink-500" : "text-gray-500"}`}>${p.price}</span>
+                                {p.oldPrice && <span className="line-through text-gray-300 text-[10px]">${p.oldPrice}</span>}
+                                <span className="text-gray-300 text-[10px]">|</span>
+                                <span className="text-[10px] font-bold text-gray-400">Stock: {stock}</span>
                               </div>
                             </div>
-                          );
-                        })
-                      )}
-                    </div>
+
+                            <div className="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover/item:opacity-100 transition-opacity">
+                              <button onClick={(e) => editProduct(p, e)} className="p-2 rounded-xl bg-white shadow-sm border border-gray-100 text-gray-500 hover:text-pink-500 hover:border-pink-200 transition-all text-sm">✏️</button>
+                              <button onClick={(e) => deleteProduct(p.id, e)} className="p-2 rounded-xl bg-white shadow-sm border border-gray-100 text-gray-500 hover:text-red-500 hover:border-red-200 transition-all text-sm">🗑️</button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
                   </div>
-                </div>
+                )}
 
               </div>
             ))

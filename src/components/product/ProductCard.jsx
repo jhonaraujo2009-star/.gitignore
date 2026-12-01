@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useApp } from "../../context/AppContext";
+import { getThumbUrl, handleThumbError } from "../../utils/imageUrl";
 
 export default function ProductCard({ product, onClick, rank }) {
   const { bsPrice } = useApp();
@@ -104,7 +105,14 @@ export default function ProductCard({ product, onClick, rank }) {
 
       <div className="relative aspect-[4/5] overflow-hidden bg-gray-50/50">
         {productThumbnail && (
-          <img src={productThumbnail} alt={product.name} className="w-full h-full object-cover transition-transform duration-[2s] group-hover:scale-110" />
+          <img
+            src={getThumbUrl(productThumbnail)}
+            onError={handleThumbError(productThumbnail)}
+            alt={product.name}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-cover transition-transform duration-[2s] group-hover:scale-110"
+          />
         )}
 
         {!isSoldOut && !isFlashOffer && (
