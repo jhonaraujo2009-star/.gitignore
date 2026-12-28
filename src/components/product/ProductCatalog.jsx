@@ -256,7 +256,7 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
 
   // Controles visibles de exploración: banner boutique aleatorio + filtro por rango de precio
   const explorerControls = (
-    <div className="space-y-3.5 mb-6">
+    <div className="space-y-3.5 mt-2 mb-6">
       {isRandomAll ? (
         <div className="grid grid-cols-2 gap-2.5">
           <button

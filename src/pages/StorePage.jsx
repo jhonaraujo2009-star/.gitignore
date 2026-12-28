@@ -3,7 +3,6 @@ import AnnouncementBar from "../components/layout/AnnouncementBar";
 import Header from "../components/layout/Header";
 import HeroBanner from "../components/layout/HeroBanner";
 import QuickButtons from "../components/layout/QuickButtons";
-import DollarDealsRow from "../components/layout/DollarDealsRow";
 import ProductCatalog from "../components/product/ProductCatalog";
 import ProductModal from "../components/product/ProductModal";
 import CartDrawer from "../components/cart/CartDrawer";
@@ -101,7 +100,6 @@ export default function StorePage() {
           {activeFilter !== "all" && (
             <QuickButtons activeFilter={activeFilter} onFilter={handleFilter} layout="bar" />
           )}
-          <DollarDealsRow activeFilter={activeFilter} onFilter={handleFilter} />
           
           <ProductCatalog
             activeFilter={activeFilter}
