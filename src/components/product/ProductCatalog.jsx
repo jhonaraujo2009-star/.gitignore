@@ -254,26 +254,54 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
         })
       : baseFiltered;
 
-  // Controles visibles de exploración: botón aleatorio + filtro por rango de precio
+  // Controles visibles de exploración: banner boutique aleatorio + filtro por rango de precio
   const explorerControls = (
-    <div className="space-y-3 mb-5">
+    <div className="space-y-3.5 mb-6">
       {isRandomAll ? (
         <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={triggerRandomView}
-            className="flex items-center justify-center gap-2 py-3 px-3 rounded-2xl text-white font-black text-[11px] uppercase tracking-wider shadow-lg active:scale-95 transition-transform"
-            style={{ background: "var(--primary)" }}
+            className="relative overflow-hidden flex items-center justify-center gap-2 py-3.5 px-3 rounded-2xl bg-gradient-to-r from-rose-500 via-pink-500 to-fuchsia-600 text-white font-black text-[11px] uppercase tracking-wider shadow-[0_10px_24px_-6px_rgba(236,72,153,0.55)] border border-white/40 active:scale-95 transition-all"
           >
-            <span className="text-base leading-none">🔀</span>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-4 h-4 flex-shrink-0"
+              aria-hidden="true"
+            >
+              <polyline points="16 3 21 3 21 8" />
+              <line x1="4" y1="20" x2="21" y2="3" />
+              <polyline points="21 16 21 21 16 21" />
+              <line x1="15" y1="15" x2="21" y2="21" />
+              <line x1="4" y1="4" x2="9" y2="9" />
+            </svg>
             <span>Mezclar de nuevo</span>
           </button>
           <button
             type="button"
             onClick={() => onFilter("all")}
-            className="flex items-center justify-center gap-2 py-3 px-3 rounded-2xl bg-gray-900 text-white font-black text-[11px] uppercase tracking-wider shadow-lg active:scale-95 transition-transform"
+            className="flex items-center justify-center gap-2 py-3.5 px-3 rounded-2xl bg-white/95 text-gray-800 hover:text-pink-600 font-black text-[11px] uppercase tracking-wider shadow-[0_8px_20px_-6px_rgba(236,72,153,0.18)] border border-pink-200/80 hover:bg-pink-50/50 active:scale-95 transition-all"
           >
-            <span className="text-base leading-none">📂</span>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-4 h-4 flex-shrink-0"
+              aria-hidden="true"
+            >
+              <rect x="3" y="3" width="7" height="7" rx="2" />
+              <rect x="14" y="3" width="7" height="7" rx="2" />
+              <rect x="3" y="14" width="7" height="7" rx="2" />
+              <rect x="14" y="14" width="7" height="7" rx="2" />
+            </svg>
             <span>Ver categorías</span>
           </button>
         </div>
@@ -281,27 +309,57 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
         <button
           type="button"
           onClick={triggerRandomView}
-          className="group w-full flex items-center justify-between gap-3 py-3.5 px-4 rounded-2xl bg-gray-950 text-white shadow-lg hover:shadow-xl active:scale-[0.98] transition-all border border-white/10"
+          className="group relative w-full rounded-[2rem] p-[1.5px] bg-gradient-to-r from-rose-400/85 via-pink-500/80 to-purple-500/85 shadow-[0_12px_28px_-8px_rgba(236,72,153,0.38)] hover:shadow-[0_16px_34px_-6px_rgba(236,72,153,0.5)] active:scale-[0.98] transition-all duration-300 text-left overflow-hidden"
         >
-          <div className="flex items-center gap-3 min-w-0 text-left">
-            <span
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0 shadow-md"
-              style={{ background: "var(--primary)" }}
-            >
-              🎲
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-black uppercase tracking-wider leading-tight truncate">
-                Ver todos los productos (Aleatorio)
+          <div className="relative rounded-[calc(2rem-1.5px)] bg-gradient-to-br from-rose-50/95 via-white to-purple-50/95 px-4 py-3.5 overflow-hidden">
+            {/* Destello diagonal animado */}
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/70 to-transparent animate-shine" />
+            {/* Resplandor decorativo suave */}
+            <div className="pointer-events-none -top-8 -right-8 absolute w-24 h-24 rounded-full bg-purple-300/20 blur-2xl" />
+            <div className="pointer-events-none -bottom-8 -left-6 absolute w-20 h-20 rounded-full bg-pink-300/20 blur-2xl" />
+
+            {/* Fila superior: ícono + insignia + botón AL AZAR */}
+            <div className="relative z-10 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-500 via-pink-500 to-fuchsia-600 text-white flex items-center justify-center flex-shrink-0 shadow-[0_8px_20px_-4px_rgba(236,72,153,0.55)] group-hover:scale-105 group-hover:rotate-3 transition-all duration-300">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="w-[18px] h-[18px]"
+                    aria-hidden="true"
+                  >
+                    <polyline points="16 3 21 3 21 8" />
+                    <line x1="4" y1="20" x2="21" y2="3" />
+                    <polyline points="21 16 21 21 16 21" />
+                    <line x1="15" y1="15" x2="21" y2="21" />
+                    <line x1="4" y1="4" x2="9" y2="9" />
+                  </svg>
+                </div>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-[8px] sm:text-[9px] font-black uppercase tracking-[0.16em] text-pink-600 bg-pink-100/80 border border-pink-200/70 px-2.5 py-1 rounded-full">
+                  ✨ Descubrimiento
+                </span>
+              </div>
+
+              <span className="whitespace-nowrap px-3.5 py-1.5 rounded-full bg-gradient-to-r from-rose-500 via-pink-500 to-fuchsia-600 text-white text-[10px] font-black uppercase tracking-wider shadow-md shadow-pink-500/25 flex items-center gap-1 flex-shrink-0 group-hover:translate-x-0.5 transition-transform">
+                <span>Al azar</span>
+                <span aria-hidden="true">→</span>
+              </span>
+            </div>
+
+            {/* Fila inferior: título y subtítulo a ancho completo sin recortes */}
+            <div className="relative z-10 mt-2.5">
+              <p className="text-[14px] font-black uppercase tracking-wide text-gray-900 leading-tight">
+                Ver Todos los Productos
               </p>
-              <p className="text-[10px] font-semibold text-white/70 leading-tight mt-0.5 truncate">
-                Explora los {products.length} productos mezclados al azar
+              <p className="text-[11px] font-semibold text-gray-500 leading-snug mt-0.5">
+                Explora las {products.length} piezas mezcladas al azar
               </p>
             </div>
           </div>
-          <span className="text-xs font-black px-2.5 py-1.5 rounded-xl bg-white/15 group-hover:bg-white/25 transition-colors flex-shrink-0">
-            →
-          </span>
         </button>
       )}
 
@@ -385,7 +443,7 @@ export default function ProductCatalog({ activeFilter, onProductClick, onFilter 
                   <h3 className="text-sm sm:text-base font-black text-white uppercase tracking-wide leading-tight line-clamp-2 drop-shadow-md">
                     {session.name}
                   </h3>
-                  <span className="w-full py-2 px-2.5 rounded-xl bg-white/95 text-gray-900 text-[9px] sm:text-[10px] font-black uppercase tracking-wider shadow-lg flex items-center justify-center gap-1 group-hover:bg-pink-500 group-hover:text-white transition-colors">
+                  <span className="w-full py-2 px-2 rounded-xl bg-white/95 text-gray-900 text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-wide whitespace-nowrap shadow-lg flex items-center justify-center gap-1 group-hover:bg-pink-500 group-hover:text-white transition-colors">
                     <span>Ver más productos</span>
                     <span aria-hidden="true">→</span>
                   </span>

@@ -60,7 +60,7 @@ img[loading="lazy"] {
   animation: shine 3.8s ease-in-out infinite;
 }
 
-/* Dual-thumb Amazon-style price range slider */
+/* Dual-thumb boutique pearl-and-pink price range slider */
 .dual-range-input {
   -webkit-appearance: none;
   appearance: none;
@@ -74,49 +74,51 @@ img[loading="lazy"] {
 
 .dual-range-input::-webkit-slider-runnable-track {
   background: transparent;
-  height: 8px;
+  height: 10px;
 }
 
 .dual-range-input::-moz-range-track {
   background: transparent;
-  height: 8px;
+  height: 10px;
 }
 
 .dual-range-input::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   pointer-events: auto;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   margin-top: -8px;
   border-radius: 9999px;
-  background: #ffffff;
-  border: 3px solid var(--primary);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fff1f2 100%);
+  border: 3.5px solid var(--primary);
+  box-shadow: 0 0 0 4px rgba(236, 72, 153, 0.16), 0 4px 12px rgba(236, 72, 153, 0.35);
   cursor: grab;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
+.dual-range-input::-webkit-slider-thumb:hover,
 .dual-range-input::-webkit-slider-thumb:active {
-  transform: scale(1.12);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  transform: scale(1.14);
+  box-shadow: 0 0 0 7px rgba(236, 72, 153, 0.24), 0 6px 16px rgba(236, 72, 153, 0.45);
   cursor: grabbing;
 }
 
 .dual-range-input::-moz-range-thumb {
   pointer-events: auto;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 9999px;
-  background: #ffffff;
-  border: 3px solid var(--primary);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fff1f2 100%);
+  border: 3.5px solid var(--primary);
+  box-shadow: 0 0 0 4px rgba(236, 72, 153, 0.16), 0 4px 12px rgba(236, 72, 153, 0.35);
   cursor: grab;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
+.dual-range-input::-moz-range-thumb:hover,
 .dual-range-input::-moz-range-thumb:active {
-  transform: scale(1.12);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+  transform: scale(1.14);
+  box-shadow: 0 0 0 7px rgba(236, 72, 153, 0.24), 0 6px 16px rgba(236, 72, 153, 0.45);
   cursor: grabbing;
 }
